@@ -14,8 +14,8 @@
 本项目不仅包含前后端全栈代码，更配套了从 0 到 1 的商业与产品落地规划：
 * `app.py`：后端核心调度系统，包含多线程事件循环、A* 寻路逻辑与状态机控制。
 * `templates/index.html`：前端大屏控制台，包含地图实时渲染与动态状态面板。
-* `docs/Feixiangsong_Product_Innovation_Plan.pdf`：**系统产品创新计划书**，涵盖详尽的市场调研、需求分析、系统架构设计与商业落地推演。
-* `docs/Feixiangsong_Pitch_Deck.pdf`：项目全景展示与路演 PPT。
+* `docs/Flyjoy_Product_Innovation_Plan.pdf`：**系统产品创新计划书**，涵盖详尽的市场调研、需求分析、系统架构设计与商业落地推演。
+* `docs/Flyjoy_Pitch_Deck.pdf`：项目全景展示与路演 PPT。
 
 ## 🎥 运行效果演示
 ![Video Project 5](https://github.com/user-attachments/assets/b5f232c1-8235-477c-b362-caddfe0f9ffb)
