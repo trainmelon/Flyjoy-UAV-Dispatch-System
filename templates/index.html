@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>飞享送无人机配送监管系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .header {
+            background-color: #2c3e50;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        .map-container {
+            flex: 3;
+            position: relative;
+        }
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        .sidebar {
+            flex: 1;
+            background-color: white;
+            padding: 15px;
+            overflow-y: auto;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.1);
+        }
+        .panel {
+            margin-bottom: 20px;
+            border-radius: 5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 15px;
+            background-color: #f9f9f9;
+        }
+        .panel h3 {
+            margin-top: 0;
+            color: #2c3e50;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .stat-item {
+            background-color: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .stat-item .label {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .stat-item .value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .drone-status {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 8px;
+            background-color: white;
+            border-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .drone-status-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        .drone-status-info {
+            flex: 1;
+        }
+        .drone-status-name {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .drone-status-detail {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .order-item {
+            padding: 8px;
+            margin-bottom: 8px;
+            background-color: white;
+            border-radius: 4px;
+            font-size: 13px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .order-item.completed {
+            border-left: 3px solid #27ae60;
+        }
+        .order-item.pending {
+            border-left: 3px solid #f39c12;
+        }
+        .order-item.assigned {
+            border-left: 3px solid #3498db;
+        }
+        .battery-bar {
+            height: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .battery-level {
+            height: 100%;
+            background-color: #2ecc71;
+        }
+        .timestamp {
+            font-size: 12px;
+            color: #95a5a6;
+            text-align: right;
+            margin-top: 10px;
+        }
+        .astar-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #ff6b6b;
+            margin-left: 5px;
+        }
+        .area-item {
+            padding: 8px;
+            margin-bottom: 8px;
+            background-color: white;
+            border-radius: 4px;
+            font-size: 13px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .area-tall {
+            border-left: 3px solid #ff6b6b;
+        }
+        .area-noise {
+            border-left: 3px solid #4ecdc4;
+        }
+                /* 添加控制按钮样式 */
+        .control-buttons {
+            margin-top: 10px;
+        }
+
+        .control-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 0 5px;
+            transition: all 0.3s;
+        }
+
+        .start-btn {
+            background-color: #27ae60;
+            color: white;
+        }
+
+        .stop-btn {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .control-btn:hover {
+            opacity: 0.9;
+            transform: scale(1.05);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>飞享送无人机配送监管系统</h1>
+            <div class="control-buttons">
+                <button id="start-btn" class="control-btn start-btn">开始运行</button>
+                <button id="stop-btn" class="control-btn stop-btn">预警停止</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+            <div class="sidebar">
+                <div class="panel">
+                    <h3>系统统计</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="label">总订单数</div>
+                            <div class="value" id="total-orders">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">已完成订单</div>
+                            <div class="value" id="completed-orders">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">待处理订单</div>
+                            <div class="value" id="pending-orders">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">平均配送时间</div>
+                            <div class="value" id="avg-delivery-time">0s</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">A*使用次数</div>
+                            <div class="value" id="astar-usage">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="label">系统运行时间</div>
+                            <div class="value" id="start-time">-</div>
+                        </div>
+                    </div>
+                    <div class="timestamp" id="update-time"></div>
+                </div>
+
+                <div class="panel">
+                    <h3>特殊区域</h3>
+                    <div id="special-areas-container"></div>
+                </div>
+
+                <div class="panel">
+                    <h3>无人机状态</h3>
+                    <div id="drones-status-container"></div>
+                </div>
+                <div class="panel">
+                    <h3>最新订单</h3>
+                    <div id="orders-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // 初始化地图
+        const map = L.map('map').setView([30.540, 114.360], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // 地图元素
+        let cabinetMarkers = [];
+        let chargingMarkers = [];
+        let droneMarkers = [];
+        let dronePaths = [];
+        let droneIcons = {};
+        let areaLayers = [];
+
+        // 初始化无人机图标
+        function initDroneIcons() {
+            droneIcons = {
+                idle: L.divIcon({
+                    className: 'drone-icon',
+                    html: '<div style="background-color: #3498db; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;"></div>',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                }),
+                charging: L.divIcon({
+                    className: 'drone-icon',
+                    html: '<div style="background-color: #f39c12; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;"></div>',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                }),
+                flying_to_pickup: L.divIcon({
+                    className: 'drone-icon',
+                    html: '<div style="background-color: #9b59b6; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;"></div>',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                }),
+                flying_to_deliver: L.divIcon({
+                    className: 'drone-icon',
+                    html: '<div style="background-color: #e74c3c; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;"></div>',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                }),
+                returning: L.divIcon({
+                    className: 'drone-icon',
+                    html: '<div style="background-color: #e67e22; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;"></div>',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                })
+            };
+        }
+
+        // 获取状态颜色
+        function getStatusColor(status) {
+            const colors = {
+                'idle': '#3498db',
+                'charging': '#f39c12',
+                'flying_to_pickup': '#9b59b6',
+                'flying_to_deliver': '#e74c3c',
+                'returning': '#e67e22'
+            };
+            return colors[status] || '#95a5a6';
+        }
+
+        // 获取状态文本
+        function getStatusText(status) {
+            const texts = {
+                'idle': '待机',
+                'charging': '充电中',
+                'flying_to_pickup': '前往取货',
+                'flying_to_deliver': '前往送货',
+                'returning': '返回充电'
+            };
+            return texts[status] || status;
+        }
+
+        // 更新特殊区域显示
+        function updateSpecialAreas(areas) {
+            // 清除旧区域
+            areaLayers.forEach(layer => map.removeLayer(layer));
+            areaLayers = [];
+
+            // 添加新区域
+            areas.forEach(area => {
+                const bounds = [
+                    [area.min_lat, area.min_lng],
+                    [area.max_lat, area.max_lng]
+                ];
+
+                const color = area.type === 'tall_building' ? '#ff6b6b' : '#4ecdc4';
+                const fillOpacity = area.type === 'tall_building' ? 0.3 : 0.2;
+
+                const areaLayer = L.rectangle(bounds, {
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: fillOpacity,
+                    weight: 2
+                }).addTo(map);
+
+                areaLayer.bindPopup(`<b>${area.name}</b><br>类型: ${area.type === 'tall_building' ? '超高建筑区' : '音量敏感区'}`);
+                areaLayers.push(areaLayer);
+            });
+        }
+
+        // 更新特殊区域面板
+        function updateSpecialAreasPanel(areas) {
+            const container = document.getElementById('special-areas-container');
+            container.innerHTML = '';
+
+            areas.forEach(area => {
+                const areaElement = document.createElement('div');
+                areaElement.className = `area-item ${area.type === 'tall_building' ? 'area-tall' : 'area-noise'}`;
+
+                let content = `<b>${area.name}</b><br>`;
+                content += `类型: ${area.type === 'tall_building' ? '超高建筑区' : '音量敏感区'}<br>`;
+                content += `位置: [${area.min_lat.toFixed(5)}, ${area.min_lng.toFixed(5)}] 到 [${area.max_lat.toFixed(5)}, ${area.max_lng.toFixed(5)}]`;
+
+                areaElement.innerHTML = content;
+                container.appendChild(areaElement);
+            });
+        }
+
+        // 更新地图元素
+        function updateMapElements(data) {
+            // 更新特殊区域
+            updateSpecialAreas(data.special_areas);
+            updateSpecialAreasPanel(data.special_areas);
+
+            // 更新配送柜标记
+            data.cabinets.forEach((cabinet, index) => {
+                if (!cabinetMarkers[index]) {
+                    cabinetMarkers[index] = L.marker([cabinet.lat, cabinet.lng], {
+                        icon: L.divIcon({
+                            className: 'cabinet-icon',
+                            html: '<div style="background-color: #27ae60; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white;"></div>',
+                            iconSize: [16, 16],
+                            iconAnchor: [8, 8]
+                        })
+                    }).addTo(map)
+                    .bindPopup(`<b>${cabinet.name}</b><br>订单数: ${cabinet.orders.length}`);
+                } else {
+                    cabinetMarkers[index].setLatLng([cabinet.lat, cabinet.lng]);
+                    cabinetMarkers[index].getPopup().setContent(`<b>${cabinet.name}</b><br>订单数: ${cabinet.orders.length}`);
+                }
+            });
+
+            // 更新充电中心标记
+            data.charging_centers.forEach((center, index) => {
+                if (!chargingMarkers[index]) {
+                    chargingMarkers[index] = L.marker([center.lat, center.lng], {
+                        icon: L.divIcon({
+                            className: 'charging-icon',
+                            html: '<div style="background-color: #f1c40f; width: 16px; height: 16px; border-radius: 3px; border: 2px solid white;"></div>',
+                            iconSize: [20, 20],
+                            iconAnchor: [10, 10]
+                        })
+                    }).addTo(map)
+                    .bindPopup(`<b>充电中心 ${index+1}</b>`);
+                } else {
+                    chargingMarkers[index].setLatLng([center.lat, center.lng]);
+                }
+            });
+
+            // 更新无人机标记和路径
+            data.drones.forEach((drone, index) => {
+                // 更新或创建无人机标记
+                if (!droneMarkers[index]) {
+                    droneMarkers[index] = L.marker([drone.lat, drone.lng], {
+                        icon: droneIcons[drone.status] || droneIcons.idle,
+                        zIndexOffset: 1000
+                    }).addTo(map)
+                    .bindPopup(`<b>无人机 ${drone.id+1}</b><br>状态: ${getStatusText(drone.status)}<br>电量: ${drone.battery.toFixed(1)}%<br>距离: ${drone.total_distance.toFixed(0)}米`);
+                } else {
+                    droneMarkers[index].setLatLng([drone.lat, drone.lng]);
+                    droneMarkers[index].setIcon(droneIcons[drone.status] || droneIcons.idle);
+                    droneMarkers[index].getPopup().setContent(`<b>无人机 ${drone.id+1}</b><br>状态: ${getStatusText(drone.status)}<br>电量: ${drone.battery.toFixed(1)}%<br>距离: ${drone.total_distance.toFixed(0)}米`);
+                }
+
+                // 更新无人机路径
+                if (drone.path && drone.path.length > 1) {
+                    if (!dronePaths[index]) {
+                        dronePaths[index] = L.polyline(drone.path, {
+                            color: getStatusColor(drone.status),
+                            weight: 2,
+                            dashArray: drone.using_astar ? '5, 5' : null
+                        }).addTo(map);
+                    } else {
+                        dronePaths[index].setLatLngs(drone.path);
+                        dronePaths[index].setStyle({
+                            color: getStatusColor(drone.status),
+                            dashArray: drone.using_astar ? '5, 5' : null
+                        });
+                    }
+                } else if (dronePaths[index]) {
+                    map.removeLayer(dronePaths[index]);
+                    dronePaths[index] = null;
+                }
+            });
+        }
+
+        // 更新统计信息
+        function updateStats(data) {
+            document.getElementById('total-orders').textContent = data.stats.total_orders;
+            document.getElementById('completed-orders').textContent = data.stats.completed_orders;
+            document.getElementById('pending-orders').textContent = data.stats.pending_orders;
+            document.getElementById('avg-delivery-time').textContent = `${Math.round(data.stats.average_delivery_time)}秒`;
+            document.getElementById('astar-usage').textContent = data.stats.astar_usage;
+            document.getElementById('start-time').textContent = data.stats.start_time;
+            document.getElementById('update-time').textContent = `最后更新: ${data.timestamp}`;
+        }
+
+        // 更新无人机状态面板
+        function updateDronesStatus(data) {
+            const container = document.getElementById('drones-status-container');
+            container.innerHTML = '';
+
+            data.drones.forEach(drone => {
+                const droneElement = document.createElement('div');
+                droneElement.className = 'drone-status';
+
+                const colorElement = document.createElement('div');
+                colorElement.className = 'drone-status-color';
+                colorElement.style.backgroundColor = getStatusColor(drone.status);
+
+                const infoElement = document.createElement('div');
+                infoElement.className = 'drone-status-info';
+
+                const nameElement = document.createElement('div');
+                nameElement.className = 'drone-status-name';
+                nameElement.innerHTML = `无人机 ${drone.id+1}${drone.using_astar ? '<span class="astar-indicator" title="使用A*避障路径"></span>' : ''}`;
+
+                const detailElement = document.createElement('div');
+                detailElement.className = 'drone-status-detail';
+                detailElement.textContent = `${getStatusText(drone.status)} | 电量: ${drone.battery.toFixed(1)}% | 距离: ${drone.total_distance.toFixed(0)}米`;
+
+                const batteryContainer = document.createElement('div');
+                batteryContainer.className = 'battery-bar';
+
+                const batteryLevel = document.createElement('div');
+                batteryLevel.className = 'battery-level';
+                batteryLevel.style.width = `${drone.battery}%`;
+                batteryLevel.style.backgroundColor = drone.battery < 20 ? '#e74c3c' : '#2ecc71';
+
+                batteryContainer.appendChild(batteryLevel);
+                infoElement.appendChild(nameElement);
+                infoElement.appendChild(detailElement);
+                infoElement.appendChild(batteryContainer);
+
+                droneElement.appendChild(colorElement);
+                droneElement.appendChild(infoElement);
+
+                container.appendChild(droneElement);
+            });
+        }
+
+        // 更新订单面板
+        function updateOrders(data) {
+            const container = document.getElementById('orders-container');
+            container.innerHTML = '';
+
+            // 显示待处理订单
+            data.orders_queue.slice().reverse().forEach(order => {
+                const orderElement = document.createElement('div');
+                orderElement.className = `order-item ${order.status}`;
+
+                let content = `<b>订单 #${order.id}</b><br>`;
+                content += `从 ${data.cabinets[order.from_cabinet].name} 到 ${data.cabinets[order.to_cabinet].name}<br>`;
+                content += `状态: ${order.status === 'pending' ? '待分配' : '已分配'}<br>`;
+                content += `生成时间: ${order.generated_time}`;
+
+                if (order.assigned_time) {
+                    content += `<br>分配时间: ${order.assigned_time}`;
+                    if (order.assigned_drone !== null) {
+                        content += `<br>无人机: ${order.assigned_drone+1}`;
+                    }
+                }
+
+                orderElement.innerHTML = content;
+                container.appendChild(orderElement);
+            });
+
+            // 显示最近完成的订单
+            if (data.completed_orders.length > 0) {
+                const completedHeader = document.createElement('h4');
+                completedHeader.textContent = '最近完成的订单';
+                completedHeader.style.marginTop = '15px';
+                completedHeader.style.marginBottom = '5px';
+                container.appendChild(completedHeader);
+
+                data.completed_orders.slice().reverse().forEach(order => {
+                    const orderElement = document.createElement('div');
+                    orderElement.className = 'order-item completed';
+
+                    let content = `<b>订单 #${order.id}</b><br>`;
+                    content += `从 ${data.cabinets[order.from_cabinet].name} 到 ${data.cabinets[order.to_cabinet].name}<br>`;
+                    content += `完成时间: ${order.completed_time}<br>`;
+                    content += `无人机: ${order.assigned_drone+1}`;
+
+                    orderElement.innerHTML = content;
+                    container.appendChild(orderElement);
+                });
+            }
+        }
+
+        // 获取数据并更新UI
+        function fetchData() {
+            fetch('/get_data')
+                .then(response => response.json())
+                .then(data => {
+                    updateMapElements(data);
+                    updateStats(data);
+                    updateDronesStatus(data);
+                    updateOrders(data);
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+
+        // 初始化
+        function init() {
+            initDroneIcons();
+            fetchData();
+            setInterval(fetchData, 1000);
+        }
+
+             // 在init函数后添加按钮事件监听
+        document.getElementById('start-btn').addEventListener('click', startSystem);
+        document.getElementById('stop-btn').addEventListener('click', stopSystem);
+
+        // 更新按钮状态
+        function updateButtonState() {
+            const startBtn = document.getElementById('start-btn');
+            const stopBtn = document.getElementById('stop-btn');
+
+            // 根据系统状态更新按钮
+            fetch('/get_data')
+                .then(response => response.json())
+                .then(data => {
+                    // 假设我们通过stats添加一个system_running字段
+                    if (data.stats.system_running) {
+                        startBtn.disabled = true;
+                        stopBtn.disabled = false;
+                    } else {
+                        startBtn.disabled = false;
+                        stopBtn.disabled = true;
+                    }
+                });
+        }
+
+        // 启动系统
+        function startSystem() {
+            fetch('/start_system')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert(data.message);
+                        updateButtonState();
+                    }
+                });
+        }
+
+        // 停止系统
+        function stopSystem() {
+            if (confirm('确定要启动预警停止吗？所有无人机将返回充电中心！')) {
+                fetch('/stop_system')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'success') {
+                            alert(data.message);
+                            updateButtonState();
+                        }
+                    });
+            }
+        }
+
+        // 在init函数中调用updateButtonState
+        function init() {
+            initDroneIcons();
+            fetchData();
+            setInterval(fetchData, 1000);
+            setInterval(updateButtonState, 2000); // 每2秒更新一次按钮状态
+        }
+
+        // 页面加载完成后初始化
+        window.onload = init;
+    </script>
+</body>
+</html>
